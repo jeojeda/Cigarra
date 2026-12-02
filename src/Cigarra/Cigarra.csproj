@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    One net48 build runs in Rhino 7 (.NET Framework 4.8) and in Rhino 8 (both its .NET Core runtime,
+    the default, and its .NET Framework mode). See README, "Target framework".
+  -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <!-- Allows building the WinForms reference assemblies on Linux/macOS (CI). No effect on Windows. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <LangVersion>8.0</LangVersion>
+    <Nullable>disable</Nullable>
+
+    <AssemblyName>Cigarra</AssemblyName>
+    <RootNamespace>Cigarra</RootNamespace>
+    <TargetExt>.gha</TargetExt>
+
+    <Version>1.1.1</Version>
+    <Product>Cigarra</Product>
+    <Title>Cigarra</Title>
+    <Description>Enable and disable Grasshopper plug-ins with .no6 files and named profiles.</Description>
+    <Authors>Juan Ojeda</Authors>
+    <Copyright>Copyright (c) 2026 Juan Ojeda</Copyright>
+    <NeutralLanguage>en</NeutralLanguage>
+
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <Deterministic>true</Deterministic>
+    <DebugType>portable</DebugType>
+    <!-- Rhino resolves RhinoCommon/Grasshopper itself; never copy them next to the .gha. -->
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Oldest Rhino 7 SDK (7.0 SR0): Grasshopper refuses a .gha built against a NEWER SDK than the running one. -->
+    <PackageReference Include="Grasshopper" Version="7.0.20314.3001" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="RhinoCommon" Version="7.0.20314.3001" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Runtime.Serialization" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Icons: (c) Juan Ojeda, all rights reserved. Not covered by the MIT licence, see NOTICE. -->
+    <EmbeddedResource Include="Resources\*.png" LogicalName="Cigarra.Resources.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,8 @@
+bin/
+obj/
+dist/
+*.user
+.vs/
+
+# Private material (testing notes, design sources and provenance, planning). Never published.
+private/

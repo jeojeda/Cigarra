@@ -1,0 +1,24 @@
+Cigarra
+Copyright (c) 2026 Juan Ojeda
+
+Source code
+-----------
+The source code in this repository is licensed under the MIT License (see LICENSE).
+
+Name and images
+---------------
+The name "Cigarra", the cicada icon and all images in this repository (including
+src/Cigarra/Resources/*.png and yak/icon.png) identify the official Cigarra project.
+They are NOT licensed under the MIT License.
+
+They are included so that the official Cigarra plug-in and package can be built, and may be
+redistributed only unmodified and as part of them. Forks and derived works must use a
+different name and a different icon.
+
+The icon was created by Juan Ojeda with AI assistance.
+
+Third-party software
+--------------------
+Cigarra does not include third-party libraries. It uses RhinoCommon and Grasshopper
+(Robert McNeel & Associates) as reference assemblies at build time; they are not
+redistributed.
