@@ -1,0 +1,22 @@
+---
+name: cigarra
+version: 1.1.1
+authors:
+- Juan Ojeda
+description: >
+  Enable and disable Grasshopper plug-ins (.gha) without moving them. Adds a
+  "Cigarra" menu to the Grasshopper editor with a searchable list of every .gha
+  in Libraries, Package Manager and GrasshopperDeveloperSettings folders, the
+  components and tabs each one adds, and named profiles. It only creates or
+  deletes Grasshopper's own marker files (.no6 in Rhino 7 and 8.0-8.7, .no8 from Rhino 8.8).
+  Changes apply after restarting Rhino.
+url: https://github.com/jeojeda/Cigarra
+icon: icon.png
+keywords:
+- grasshopper
+- plugins
+- plugin-manager
+- gha
+- profiles
+- no6
+- no8
