@@ -207,6 +207,32 @@ namespace Cigarra.Gh
         catch { }
       }
 
+      // Libraries Grasshopper loaded from a folder Cigarra does not scan: list them too, so that no tab is left
+      // unexplained (Rhino's own plug-ins, such as Kangaroo2, are skipped).
+      var known = new HashSet<string>(entries.Select(x => x.Path), PathUtil.Comparer);
+      foreach (var kv in byPath)
+      {
+        if (known.Contains(kv.Key) || IsRhinoOwn(kv.Key) ||
+            OwnFileNames.Contains(Path.GetFileName(kv.Key), PathUtil.Comparer)) continue;   // never list Cigarra itself
+        bool disabled = File.Exists(No6Manager.No6PathFor(kv.Key));
+        entries.Add(new GhaEntry
+        {
+          Path = kv.Key,
+          Source = PluginSource.Other,
+          SourceLabel = UI.S.ElsewhereLabel,
+          LoadedFromElsewhere = true,
+          Disabled = disabled,
+          No6Managed = disabled && No6Manager.IsManaged(No6Manager.No6PathFor(kv.Key), Settings.ManagedNo6),
+          DisabledAtStartup = false,   // it is loaded, so it was not disabled when Grasshopper started
+          SearchedByThisRhino = true,
+        });
+      }
+      entries.Sort((a, b) =>
+      {
+        var c = string.Compare(a.FileName, b.FileName, StringComparison.OrdinalIgnoreCase);
+        return c != 0 ? c : string.Compare(a.Path, b.Path, StringComparison.OrdinalIgnoreCase);
+      });
+
       foreach (var e in entries)
       {
         if (!byPath.TryGetValue(e.Path, out var lib)) continue;
@@ -235,6 +261,21 @@ namespace Cigarra.Gh
           return r != 0 ? r : string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase);
         });
       }
+    }
+
+    /// <summary>Files installed with Rhino itself (Grasshopper's Components folder, Kangaroo2...).</summary>
+    static bool IsRhinoOwn(string path)
+    {
+      try
+      {
+        var system = Path.GetDirectoryName(typeof(Rhino.RhinoApp).Assembly.Location);   // ...\Rhino 8\System
+        var install = Path.GetDirectoryName(system);
+        if (!string.IsNullOrEmpty(install) && PathUtil.IsUnder(path, install)) return true;
+        var gh = Folders.PluginFolder;
+        if (!string.IsNullOrEmpty(gh) && PathUtil.IsUnder(path, gh)) return true;
+      }
+      catch { }
+      return false;
     }
 
     public static int PendingCount() => Scan().Count(e => e.PendingRestart);
