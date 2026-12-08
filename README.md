@@ -31,6 +31,17 @@ Cigarra uses the marker of the Rhino it runs in. It checks for `GH_ComponentServ
 property added in Rhino 8.8, instead of guessing from the version number. From Rhino 8.8, disabling a plug-in in
 Rhino 8 does not disable it in Rhino 7, even in a shared folder such as `Libraries`.
 
+### Known limitation: User Objects (`.ghuser`)
+
+Cigarra only manages plug-in assemblies (`.gha`). Grasshopper always loads User Objects (`.ghuser` files in
+`%APPDATA%\Grasshopper\UserObjects` and its subfolders) and has no built-in way to skip them, so Cigarra does not
+disable them yet.
+
+Some plug-ins are distributed partly or entirely as User Objects, for example Mesh+ or Pufferfish's SubD
+components. Their tabs stay in Grasshopper even when a profile disables the plug-in's `.gha`, and User Objects that
+rely on a disabled plug-in will show errors when placed on the canvas. To hide them, move their folder out of
+`UserObjects` manually while Rhino is closed.
+
 ## Features
 
 - **One list for every plug-in folder:**
