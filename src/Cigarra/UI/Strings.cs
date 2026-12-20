@@ -87,6 +87,20 @@ namespace Cigarra.UI
     public static string DetElsewhere => T(
       "Grasshopper cargó este archivo desde una carpeta que Cigarra no recorre (por ejemplo, la de un instalador o la de otro plugin). Desactivarlo crea el archivo de desactivación junto a él; si al reiniciar sigue cargándose, es que se carga por otro mecanismo y hay que desinstalarlo con su propio instalador.",
       "Grasshopper loaded this file from a folder Cigarra does not scan (for example an installer's or another plug-in's folder). Disabling it creates the marker file next to it; if it still loads after a restart, it is loaded by another mechanism and must be removed with its own installer.");
+    // User Objects (.ghuser): listed for information, never changed
+    public static string UoNext => T("Siempre se carga (no se puede desactivar)", "Always loads (cannot be disabled)");
+    public static string UoFiles(int n) => n + " .ghuser";
+    public static string UoStillLoad(int n) => T($"⚠ {n} .ghuser se siguen cargando", $"⚠ {n} .ghuser still load");
+    public static string DetUo => T(
+      "User Objects (.ghuser). Grasshopper carga todos los .ghuser de esta carpeta (y de sus subcarpetas) en cada inicio, sin mirar ningún archivo de desactivación: esos archivos solo sirven para .gha. Cigarra los muestra para que se entienda de dónde sale cada pestaña, pero no los cambia. Para dejar de cargarlos hay que mover o borrar los .ghuser a mano (o desinstalar el paquete).",
+      "User Objects (.ghuser). Grasshopper loads every .ghuser in this folder (and its subfolders) at each start, without checking any marker file: markers only work for .gha files. Cigarra lists them so you can tell where each tab comes from, but never changes them. To stop loading them, move or delete the .ghuser files yourself (or uninstall the package).");
+    public static string DetUoFiles => T("Archivos", "Files");
+    public static string DetPackageUo(int n) => T(
+      $"⚠ Este paquete también trae {n} User Object(s) (.ghuser). Grasshopper los carga aunque el .gha esté desactivado, así que su pestaña puede seguir apareciendo:",
+      $"⚠ This package also has {n} User Object(s) (.ghuser). Grasshopper loads them even when the .gha is disabled, so its tab may still show up:");
+    public static string UoCannotDisable => T(
+      "Los User Objects (.ghuser) no se pueden desactivar con Cigarra: Grasshopper los carga siempre. Están en la lista solo como información.",
+      "User Objects (.ghuser) cannot be disabled with Cigarra: Grasshopper always loads them. They are listed for information only.");
     public static string ShowOthers => T("Mostrar también los que este Rhino no carga", "Also show plug-ins this Rhino does not load");
     public static string OffIn(string rhinos) => T("desactivado en " + rhinos, "off in " + rhinos);
     public static string DuplicateTag => T("duplicado", "duplicate");
@@ -113,6 +127,7 @@ namespace Cigarra.UI
         case Core.PluginSource.Libraries: return "Libraries";
         case Core.PluginSource.Package: return T("Paquete", "Package");
         case Core.PluginSource.DevFolder: return T("Carpeta de desarrollo", "Developer folder");
+        case Core.PluginSource.UserObjects: return "User Objects";
         default: return T("Otra (instalador)", "Other (installer)");
       }
     }

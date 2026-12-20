@@ -137,9 +137,9 @@ namespace Cigarra.Gh
       foreach (var f in Folders.CustomAssemblyFolders)
         roots.Add(new SearchRoot(f, true, PluginSource.DevFolder));
 
-      // 2. Package Manager folders of Rhino 7 and 8, including inactive versions and the other Rhino's packages.
-      roots.Add(new SearchRoot(PackagesFolder("7.0"), true, PluginSource.Package, "R7"));
-      roots.Add(new SearchRoot(PackagesFolder("8.0"), true, PluginSource.Package, "R8"));
+      // 2. Package Manager folders of Rhino 7, 8 and 9, including inactive versions and the other Rhinos' packages.
+      foreach (var v in PackageVersions)
+        roots.Add(new SearchRoot(PackagesFolder(v + ".0"), true, PluginSource.Package, "R" + v));
 
       // 3. Libraries (and the legacy Grasshopper 6 Libraries folder Grasshopper still reads).
       roots.Add(new SearchRoot(LibrariesFolder, true, PluginSource.Libraries));
@@ -149,6 +149,8 @@ namespace Cigarra.Gh
       roots.AddRange(ghFolders.Where(f => f.Source == PluginSource.Other || f.Source == PluginSource.Package));
       return roots;
     }
+
+    static readonly int[] PackageVersions = { 7, 8, 9 };
 
     static PackageContext PackageContext => new PackageContext
     {
@@ -162,7 +164,7 @@ namespace Cigarra.Gh
       var gh = GrasshopperFolders();
       var entries = Scanner.Scan(RootsToScan(gh), gh, OwnFileNames, Settings.ManagedNo6,
         msg => Rhino.RhinoApp.WriteLine("Cigarra: " + msg));
-      PackageLayout.Resolve(entries, new[] { PackagesFolder("7.0"), PackagesFolder("8.0") }, PackageContext);
+      PackageLayout.Resolve(entries, PackageVersions.Select(v => PackagesFolder(v + ".0")), PackageContext);
       return entries;
     }
 
@@ -254,14 +256,65 @@ namespace Cigarra.Gh
           }
           catch { }
         }
-        e.Components.Sort((a, b) =>
-        {
-          int r = string.Compare(a.Tab, b.Tab, StringComparison.CurrentCultureIgnoreCase);
-          if (r == 0) r = string.Compare(a.Panel, b.Panel, StringComparison.CurrentCultureIgnoreCase);
-          return r != 0 ? r : string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase);
-        });
+        SortComponents(e.Components);
       }
     }
+
+    /// <summary>
+    /// User Objects (.ghuser) Grasshopper loads from its user object folders, grouped, with the components they
+    /// added in this session. Package .gha entries get the .ghuser of their package (shown as a warning).
+    /// </summary>
+    public static List<GhaEntry> ScanUserObjects(List<GhaEntry> plugins)
+    {
+      List<GhaEntry> groups;
+      try
+      {
+        groups = UserObjects.Scan(Folders.DefaultUserObjectFolder, Folders.UserObjectFolders,
+          msg => Rhino.RhinoApp.WriteLine("Cigarra: " + msg));
+      }
+      catch (Exception ex)
+      {
+        Rhino.RhinoApp.WriteLine("Cigarra: cannot list User Objects: " + ex.Message);
+        return new List<GhaEntry>();
+      }
+      UserObjects.Link(plugins, groups);
+
+      var server = Instances.ComponentServer;
+      if (server == null) return groups;
+      var byFile = new Dictionary<string, IGH_ObjectProxy>(PathUtil.Comparer);
+      foreach (var proxy in server.ObjectProxies)
+      {
+        try
+        {
+          if (proxy != null && proxy.Kind == GH_ObjectType.UserObject && !string.IsNullOrEmpty(proxy.Location))
+            byFile[PathUtil.Normalize(proxy.Location)] = proxy;
+        }
+        catch { }
+      }
+      foreach (var g in groups)
+      {
+        foreach (var f in g.UserObjectFiles)
+        {
+          if (!byFile.TryGetValue(f, out var p)) continue;
+          g.Loaded = true;
+          try
+          {
+            g.Components.Add(new ComponentInfo { Name = p.Desc.Name, Tab = p.Desc.Category, Panel = p.Desc.SubCategory });
+            if (!string.IsNullOrWhiteSpace(p.Desc.Category)) g.Tabs.Add(p.Desc.Category);
+          }
+          catch { }
+        }
+        SortComponents(g.Components);
+      }
+      return groups;
+    }
+
+    static void SortComponents(List<ComponentInfo> list) => list.Sort((a, b) =>
+    {
+      int r = string.Compare(a.Tab, b.Tab, StringComparison.CurrentCultureIgnoreCase);
+      if (r == 0) r = string.Compare(a.Panel, b.Panel, StringComparison.CurrentCultureIgnoreCase);
+      return r != 0 ? r : string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase);
+    });
 
     /// <summary>Files installed with Rhino itself (Grasshopper's Components folder, Kangaroo2...).</summary>
     static bool IsRhinoOwn(string path)

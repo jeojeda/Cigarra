@@ -35,6 +35,8 @@ namespace Cigarra.UI
     readonly Timer _searchDelay = new Timer { Interval = 200 };
 
     List<GhaEntry> _entries = new List<GhaEntry>();
+    /// <summary>User Object groups: shown in the list for information, kept out of every change and profile.</summary>
+    List<GhaEntry> _userObjects = new List<GhaEntry>();
     bool _suppressCheck;
     int _sortColumn;
     bool _sortDescending;
@@ -137,7 +139,7 @@ namespace Cigarra.UI
       _sourceFilter.Items.AddRange(new object[]
       {
         S.All, S.SourceName(PluginSource.Libraries), S.SourceName(PluginSource.Package),
-        S.SourceName(PluginSource.DevFolder), S.SourceName(PluginSource.Other),
+        S.SourceName(PluginSource.DevFolder), S.SourceName(PluginSource.Other), S.SourceName(PluginSource.UserObjects),
       });
       _sourceFilter.SelectedIndex = 0;
       _sourceFilter.Width = 170;
@@ -331,6 +333,7 @@ namespace Cigarra.UI
       {
         Cursor = Cursors.WaitCursor;
         _entries = Session.Scan();
+        _userObjects = Session.ScanUserObjects(_entries);
         RefreshProfiles();
         Populate();
       }
@@ -359,7 +362,7 @@ namespace Cigarra.UI
       var words = _search.Text.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
       int src = _sourceFilter.SelectedIndex;
       int st = _stateFilter.SelectedIndex;
-      foreach (var e in _entries)
+      foreach (var e in _entries.Concat(_userObjects))
       {
         if (!_showOthers.Checked && !e.SearchedByThisRhino && !e.Loaded) continue;
         if (src > 0 && (int)e.Source != src - 1) continue;
@@ -423,7 +426,8 @@ namespace Cigarra.UI
       else if (e.DisabledAtStartup == null) session = S.StNew;
       else session = S.StNotLoaded;
 
-      string next = !e.SearchedByThisRhino ? S.NextNA : e.Disabled ? S.NextSkipped : S.NextLoads;
+      string next = e.IsUserObjects ? S.UoNext : !e.SearchedByThisRhino ? S.NextNA : e.Disabled ? S.NextSkipped : S.NextLoads;
+      if (e.Disabled && e.UserObjectFiles.Count > 0) next += "  · " + S.UoStillLoad(e.UserObjectFiles.Count);
       if (e.Disabled && !e.No6Managed) next += S.ForeignNo6;
       if (e.PendingRestart) next = "● " + next;
       if (e.DisabledInOtherRhinos.Count > 0)
@@ -431,7 +435,8 @@ namespace Cigarra.UI
 
       item.SubItems[0].Text = (e.DuplicateOf.Count > 0 ? "⚠ " : "") + e.DisplayName +
                               (string.IsNullOrEmpty(e.Version) ? "" : "  " + e.Version) +
-                              (e.DuplicateOf.Count > 0 ? "  (" + S.DuplicateTag + ")" : "");
+                              (e.DuplicateOf.Count > 0 ? "  (" + S.DuplicateTag + ")" : "") +
+                              (e.IsUserObjects ? "  (" + S.UoFiles(e.UserObjectFiles.Count) + ")" : "");
       item.SubItems[1].Text = source;
       item.SubItems[2].Text = session;
       item.SubItems[3].Text = next;
@@ -452,7 +457,7 @@ namespace Cigarra.UI
       if (Session.Reapplied.Count > 0)
         _bannerPending.Text += "  " + S.Reapplied(Session.Reapplied.Count,
           string.Join(", ", Session.Reapplied.Select(e => e.FileName).Distinct()) + ".").Replace("\n", " ");
-      _status.Text = S.Selected(_list.Items.Count, _entries.Count) + "   ·   " + S.SettingsAt(Session.Store.FilePath);
+      _status.Text = S.Selected(_list.Items.Count, _entries.Count + _userObjects.Count) + "   ·   " + S.SettingsAt(Session.Store.FilePath);
     }
 
     void ShowDetails()
@@ -464,8 +469,21 @@ namespace Cigarra.UI
       sb.AppendLine(e.DisplayName + (string.IsNullOrEmpty(e.Version) ? "" : "  " + e.Version));
       sb.AppendLine(S.DetFile + ": " + e.Path);
       sb.AppendLine(S.ColSource + ": " + S.SourceName(e.Source) + " " + e.SourceLabel);
-      sb.AppendLine(S.DetNo6 + ": " + (!e.Disabled ? S.DetNo6None : e.No6Path + "  (" + (e.No6Managed ? S.DetNo6Ours : S.DetNo6Foreign) + ")"));
+      if (e.IsUserObjects)
+      {
+        sb.AppendLine(S.DetUo);
+        sb.AppendLine(S.DetUoFiles + " (" + e.UserObjectFiles.Count + "):");
+        foreach (var f in e.UserObjectFiles) sb.AppendLine("  " + f.Substring(e.Path.Length).TrimStart('\\', '/'));
+        sb.AppendLine();
+      }
+      else
+        sb.AppendLine(S.DetNo6 + ": " + (!e.Disabled ? S.DetNo6None : e.No6Path + "  (" + (e.No6Managed ? S.DetNo6Ours : S.DetNo6Foreign) + ")"));
       if (e.LoadedFromElsewhere) sb.AppendLine(S.DetElsewhere);
+      if (!e.IsUserObjects && e.UserObjectFiles.Count > 0)
+      {
+        sb.AppendLine(S.DetPackageUo(e.UserObjectFiles.Count));
+        foreach (var f in e.UserObjectFiles) sb.AppendLine("  " + Path.GetFileName(f));
+      }
       if (e.DisabledInOtherRhinos.Count > 0) sb.AppendLine(S.DetOtherRhinos + ": " + string.Join(", ", e.DisabledInOtherRhinos));
       if (e.DuplicateOf.Count > 0)
       {
@@ -498,6 +516,12 @@ namespace Cigarra.UI
       var item = _list.Items[args.Index];
       var entry = (GhaEntry)item.Tag;
       bool enable = args.NewValue == CheckState.Checked;
+      if (entry.IsUserObjects)
+      {
+        args.NewValue = args.CurrentValue;
+        BeginInvoke((Action)(() => MessageBox.Show(this, S.UoCannotDisable, "Cigarra", MessageBoxButtons.OK, MessageBoxIcon.Information)));
+        return;
+      }
 
       // Copies of the same package for other frameworks (net48 / net7.0 / net8.0) follow the checkbox.
       var plan = PackageLayout.WithSiblings(new[] { new KeyValuePair<GhaEntry, bool>(entry, enable) }, _entries);
@@ -524,7 +548,7 @@ namespace Cigarra.UI
     void SetAllShown(bool enable)
     {
       // Plug-ins this Rhino does not load (the other Rhino's packages, old versions) are left alone.
-      var shown = _list.Items.Cast<ListViewItem>().Select(i => (GhaEntry)i.Tag).Where(e => e.SearchedByThisRhino).ToList();
+      var shown = _list.Items.Cast<ListViewItem>().Select(i => (GhaEntry)i.Tag).Where(e => e.SearchedByThisRhino && !e.IsUserObjects).ToList();
       if (shown.Count == 0) return;
       if (MessageBox.Show(this, S.ConfirmAll(enable, shown.Count), "Cigarra", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK)
         return;
@@ -534,7 +558,7 @@ namespace Cigarra.UI
 
     void SetSelected(bool enable)
     {
-      var sel = Selected().ToList();
+      var sel = Selected().Where(e => !e.IsUserObjects).ToList();
       if (sel.Count == 0) return;
       Run(this, sel.Select(e => new KeyValuePair<GhaEntry, bool>(e, enable)).ToList(), _entries);
       RefreshEntries();
