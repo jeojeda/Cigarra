@@ -83,6 +83,10 @@ namespace Cigarra.UI
       $"package comes back enabled. With this option, when Grasshopper starts it re-creates the {X} of packages you " +
       "disabled here (effective from the next restart).");
     public static string Close => T("Cerrar", "Close");
+    public static string ElsewhereLabel => T("(cargado desde otra carpeta)", "(loaded from elsewhere)");
+    public static string DetElsewhere => T(
+      "Grasshopper cargó este archivo desde una carpeta que Cigarra no recorre (por ejemplo, la de un instalador o la de otro plugin). Desactivarlo crea el archivo de desactivación junto a él; si al reiniciar sigue cargándose, es que se carga por otro mecanismo y hay que desinstalarlo con su propio instalador.",
+      "Grasshopper loaded this file from a folder Cigarra does not scan (for example an installer's or another plug-in's folder). Disabling it creates the marker file next to it; if it still loads after a restart, it is loaded by another mechanism and must be removed with its own installer.");
     public static string ShowOthers => T("Mostrar también los que este Rhino no carga", "Also show plug-ins this Rhino does not load");
     public static string OffIn(string rhinos) => T("desactivado en " + rhinos, "off in " + rhinos);
     public static string DuplicateTag => T("duplicado", "duplicate");

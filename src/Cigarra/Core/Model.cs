@@ -81,6 +81,10 @@ namespace Cigarra.Core
     /// <summary>For the running Rhino's packages with a manifest.txt: whether this is the active version.</summary>
     public bool? IsActivePackageVersion { get; set; }
 
+    /// <summary>Grasshopper loaded this file in this session, but it is not in any folder Cigarra scans
+    /// (for example a plug-in registered by an installer or loaded by another plug-in).</summary>
+    public bool LoadedFromElsewhere { get; set; }
+
     /// <summary>Other files this Rhino will also load with the same assembly name (duplicate installs).</summary>
     public List<string> DuplicateOf { get; } = new List<string>();
 

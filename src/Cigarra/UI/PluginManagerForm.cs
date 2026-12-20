@@ -465,6 +465,7 @@ namespace Cigarra.UI
       sb.AppendLine(S.DetFile + ": " + e.Path);
       sb.AppendLine(S.ColSource + ": " + S.SourceName(e.Source) + " " + e.SourceLabel);
       sb.AppendLine(S.DetNo6 + ": " + (!e.Disabled ? S.DetNo6None : e.No6Path + "  (" + (e.No6Managed ? S.DetNo6Ours : S.DetNo6Foreign) + ")"));
+      if (e.LoadedFromElsewhere) sb.AppendLine(S.DetElsewhere);
       if (e.DisabledInOtherRhinos.Count > 0) sb.AppendLine(S.DetOtherRhinos + ": " + string.Join(", ", e.DisabledInOtherRhinos));
       if (e.DuplicateOf.Count > 0)
       {
