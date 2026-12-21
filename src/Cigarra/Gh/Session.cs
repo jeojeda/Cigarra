@@ -42,6 +42,7 @@ namespace Cigarra.Gh
     public static void Initialize()
     {
       if (_initialized) return;
+      var clock = System.Diagnostics.Stopwatch.StartNew();
 
       // Grasshopper skips "<name>.no6" in Rhino 7 and 8.0-8.7, and "<name>.no8" from Rhino 8.8, the version that
       // added GH_ComponentServer.NoLoadExtension. Test for that property rather than guessing from the version.
@@ -60,6 +61,8 @@ namespace Cigarra.Gh
       ReapplyNow(entries);
       _initialized = true;
       SaveSettings();
+      // Startup cost of Cigarra itself, to tell it apart from the plug-ins Grasshopper loads afterwards.
+      Rhino.RhinoApp.WriteLine($"Cigarra: checked {entries.Count} plug-ins in {clock.ElapsedMilliseconds} ms.");
 
       // The Package Manager may update a package during the session (it did with automatic updates). Catch it
       // when Rhino closes, so the new version is already disabled at the next start.
