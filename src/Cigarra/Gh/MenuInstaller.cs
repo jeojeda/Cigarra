@@ -80,7 +80,13 @@ namespace Cigarra.Gh
         {
           var name = p.Name;
           var item = new ToolStripMenuItem(name);
-          item.Click += (s, a) => PluginManagerForm.ApplyProfileFromMenu(name);
+          // Deferred so the menu has closed before the confirmation box opens (it could open behind the editor).
+          item.Click += (s, a) =>
+          {
+            var editor = Grasshopper.Instances.DocumentEditor;
+            if (editor != null && editor.IsHandleCreated) editor.BeginInvoke((Action)(() => PluginManagerForm.ApplyProfileFromMenu(name)));
+            else PluginManagerForm.ApplyProfileFromMenu(name);
+          };
           profiles.DropDownItems.Add(item);
         }
       }

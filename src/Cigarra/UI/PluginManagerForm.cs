@@ -586,7 +586,7 @@ namespace Cigarra.UI
       var plan = profile.Plan(entries);
       // Count real changes only, not plug-ins already in the wanted state.
       int on = plan.Count(p => p.Value && p.Key.Disabled), off = plan.Count(p => !p.Value && !p.Key.Disabled);
-      if (MessageBox.Show(owner, S.ProfileApply(profile.Name, on, off), "Cigarra", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK)
+      if (Box(owner, S.ProfileApply(profile.Name, on, off), MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK)
         return;
       Run(owner, plan, entries);
     }
@@ -603,13 +603,28 @@ namespace Cigarra.UI
       var text = S.Result(changed, failed.Count);
       if (failed.Count > 0)
         text += "\n\n" + string.Join("\n", failed.Take(20).Select(r => r.Entry.FileName + ": " + r.Error));
-      MessageBox.Show(owner, text, "Cigarra", MessageBoxButtons.OK, failed.Count > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
+      // In the window the banner already shows the pending changes: one modal box less, unless something failed.
+      if (failed.Count == 0 && owner is PluginManagerForm) return;
+      Box(owner, text, MessageBoxButtons.OK, failed.Count > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
+    }
+
+    /// <summary>Brings the owner to the front first, so a modal box never opens hidden behind another window
+    /// (Rhino then ignores clicks while the mouse still moves, which looks like a freeze).</summary>
+    static DialogResult Box(IWin32Window owner, string text, MessageBoxButtons buttons, MessageBoxIcon icon,
+      MessageBoxDefaultButton def = MessageBoxDefaultButton.Button1)
+    {
+      if (owner is Form f && !f.IsDisposed && f.Visible)
+      {
+        if (f.WindowState == FormWindowState.Minimized) f.WindowState = FormWindowState.Normal;
+        f.Activate();
+      }
+      return MessageBox.Show(owner, text, "Cigarra", buttons, icon, def);
     }
 
     static bool ConfirmForeign(IWin32Window owner, IList<GhaEntry> foreign)
     {
       var names = string.Join("", foreign.Take(15).Select(e => "  • " + e.FileName + "\n")) + (foreign.Count > 15 ? "  …\n" : "");
-      return MessageBox.Show(owner, S.ConfirmForeign(foreign.Count, names), "Cigarra",
+      return Box(owner, S.ConfirmForeign(foreign.Count, names),
         MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
     }
 
