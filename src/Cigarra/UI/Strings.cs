@@ -38,6 +38,15 @@ namespace Cigarra.UI
     public static string MenuManage => T("Gestionar plugins…", "Manage plug-ins…");
     public static string MenuApplyProfile => T("Aplicar perfil", "Apply profile");
     public static string MenuNoProfiles => T("(no hay perfiles guardados)", "(no saved profiles)");
+    public static string MenuUninstall => T("Desinstalar Cigarra", "Uninstall Cigarra");
+    public static string MenuRestoreAll => T("1. Restaurar todos los plugins", "1. Restore all plug-ins");
+    public static string MenuUninstallHint => T("2. Luego desinstala Cigarra en el Package Manager", "2. Then uninstall Cigarra in the Package Manager");
+    public static string ConfirmRestoreAll => T(
+      "Se borrarán todos los archivos de desactivación que creó Cigarra, en todas las versiones de Rhino, para que todos los plugins se vuelvan a cargar al reiniciar. Los que creó Grasshopper u otra herramienta no se tocan, y los perfiles se conservan.\n\n¿Continuar?",
+      "This deletes every marker file Cigarra created, for every Rhino version, so all plug-ins load again after restarting Rhino. Markers created by Grasshopper or other tools are left alone, and profiles are kept.\n\nContinue?");
+    public static string RestoredAll(int n) => T(
+      $"{n} plugin(s) se volverán a cargar al reiniciar Rhino. Ya puedes desinstalar Cigarra.",
+      $"{n} plug-in(s) will load again after restarting Rhino. You can now uninstall Cigarra.");
     public static string MenuOpenLibraries => T("Abrir la carpeta Libraries", "Open the Libraries folder");
     public static string MenuOpenSettings => T("Abrir la carpeta de configuración", "Open the settings folder");
     public static string MenuRestartHint => T("Los cambios se aplican al reiniciar Rhino", "Changes take effect when Rhino restarts");
@@ -101,6 +110,9 @@ namespace Cigarra.UI
     public static string UoCannotDisable => T(
       "Los User Objects (.ghuser) no se pueden desactivar con Cigarra: Grasshopper los carga siempre. Están en la lista solo como información.",
       "User Objects (.ghuser) cannot be disabled with Cigarra: Grasshopper always loads them. They are listed for information only.");
+    public static string NotSearchedCannotChange => T(
+      $"Este Rhino no carga este archivo (es de otra versión de Rhino, o una versión antigua del paquete), así que un {X} aquí no haría nada. Desactívalo desde el Rhino que lo carga.",
+      $"This Rhino does not load this file (it belongs to another Rhino version, or is an old package version), so a {X} here would do nothing. Disable it from the Rhino that loads it.");
     public static string ShowOthers => T("Mostrar también los que este Rhino no carga", "Also show plug-ins this Rhino does not load");
     public static string OffIn(string rhinos) => T("desactivado en " + rhinos, "off in " + rhinos);
     public static string DuplicateTag => T("duplicado", "duplicate");

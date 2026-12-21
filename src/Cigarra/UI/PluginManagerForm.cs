@@ -86,6 +86,28 @@ namespace Cigarra.UI
       }
     }
 
+    public static void RestoreAllFromMenu()
+    {
+      try
+      {
+        bool windowOpen = _instance != null && !_instance.IsDisposed && _instance.Visible;
+        IWin32Window owner = windowOpen ? (IWin32Window)_instance : Grasshopper.Instances.DocumentEditor;
+        if (Box(owner, S.ConfirmRestoreAll, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+        var results = Session.Manager.RestoreAll(Session.Scan().Select(e => e.Path));
+        Session.SaveSettings();
+        var failed = results.Where(r => r.Status == ChangeStatus.Failed).ToList();
+        var text = S.RestoredAll(results.Count - failed.Count);
+        if (failed.Count > 0)
+          text += "\n\n" + string.Join("\n", failed.Take(20).Select(r => r.Entry.FileName + ": " + r.Error));
+        Box(owner, text, MessageBoxButtons.OK, failed.Count > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
+        if (_instance != null && !_instance.IsDisposed) _instance.RefreshEntries();
+      }
+      catch (Exception ex)
+      {
+        MessageBox.Show(ex.ToString(), "Cigarra", MessageBoxButtons.OK, MessageBoxIcon.Error);
+      }
+    }
+
     // ------------------------------------------------------------------ construction
 
     PluginManagerForm()
@@ -415,7 +437,7 @@ namespace Cigarra.UI
       var e = (GhaEntry)item.Tag;
       bool old = _suppressCheck;
       _suppressCheck = true;
-      item.Checked = !e.Disabled;
+      item.Checked = !e.Disabled && e.SearchedByThisRhino;   // a file this Rhino never loads is shown unchecked
       _suppressCheck = old;
 
       var source = S.SourceName(e.Source) + (string.IsNullOrEmpty(e.SourceLabel) ? "" : " " + e.SourceLabel);
@@ -516,10 +538,13 @@ namespace Cigarra.UI
       var item = _list.Items[args.Index];
       var entry = (GhaEntry)item.Tag;
       bool enable = args.NewValue == CheckState.Checked;
-      if (entry.IsUserObjects)
+      // User Objects always load; a marker next to a file this Rhino never loads would do nothing (it only
+      // removes a stray one of its own).
+      if (entry.IsUserObjects || !CanChange(entry, enable))
       {
         args.NewValue = args.CurrentValue;
-        BeginInvoke((Action)(() => MessageBox.Show(this, S.UoCannotDisable, "Cigarra", MessageBoxButtons.OK, MessageBoxIcon.Information)));
+        var msg = entry.IsUserObjects ? S.UoCannotDisable : S.NotSearchedCannotChange;
+        BeginInvoke((Action)(() => MessageBox.Show(this, msg, "Cigarra", MessageBoxButtons.OK, MessageBoxIcon.Information)));
         return;
       }
 
@@ -558,7 +583,7 @@ namespace Cigarra.UI
 
     void SetSelected(bool enable)
     {
-      var sel = Selected().Where(e => !e.IsUserObjects).ToList();
+      var sel = Selected().Where(e => !e.IsUserObjects && CanChange(e, enable)).ToList();
       if (sel.Count == 0) return;
       Run(this, sel.Select(e => new KeyValuePair<GhaEntry, bool>(e, enable)).ToList(), _entries);
       RefreshEntries();
@@ -576,6 +601,9 @@ namespace Cigarra.UI
       Run(this, others.Select(o => new KeyValuePair<GhaEntry, bool>(o, false)).ToList(), _entries);
       RefreshEntries();
     }
+
+    /// <summary>A file this Rhino does not load can only lose a marker of this Rhino, never get one.</summary>
+    static bool CanChange(GhaEntry e, bool enable) => e.SearchedByThisRhino || (enable && e.Disabled);
 
     static string ShortRhino(string longName) => longName.Replace("Rhino ", "R");
 

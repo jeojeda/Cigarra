@@ -251,6 +251,27 @@ static class Program
     var uni = new SettingsStore(store.FilePath).Load();
     Check(uni.FindProfile("fabricación")?.Disabled != null, "unicode name + missing list");
 
+    // Restore all (before uninstalling): only Cigarra's markers, every Rhino version
+    var rs = new SettingsData();
+    var rDir = Path.Combine(root, "restore");
+    var r1 = Touch(Path.Combine(rDir, "One.gha"));
+    var r2 = Touch(Path.Combine(rDir, "Two.gha"));
+    var r3 = Touch(Path.Combine(rDir, "Three.gha"));
+    No6Manager.Extension = ".no8";
+    var rm = new No6Manager(rs);
+    rm.SetEnabled(new GhaEntry { Path = r1 }, false, false);
+    No6Manager.Extension = ".no9";
+    rm.SetEnabled(new GhaEntry { Path = r2 }, false, false);
+    Touch(Path.ChangeExtension(r3, ".no9"), "written by Grasshopper");
+    Touch(Path.ChangeExtension(r2, ".no6"), "Cigarra: from an older settings file");   // not in the registry
+    var restored = rm.RestoreAll(new[] { r1, r2, r3 });
+    Check(restored.Count == 3 && restored.All(x => x.Status == ChangeStatus.Changed), "restore all deletes Cigarra's markers");
+    Check(!File.Exists(Path.ChangeExtension(r1, ".no8")) && !File.Exists(Path.ChangeExtension(r2, ".no9")) &&
+          !File.Exists(Path.ChangeExtension(r2, ".no6")), "markers of every Rhino version removed");
+    Check(File.Exists(Path.ChangeExtension(r3, ".no9")), "foreign marker kept");
+    Check(rs.DesiredDisabled.Count == 0 && rs.ManagedNo6.Count == 0, "restore all forgets disabled state");
+    No6Manager.Extension = ".no6";
+
     // User Objects: default folder grouped by first-level subfolder, a package version folder is one group
     var uoDefault = Path.Combine(root, "Grasshopper", "UserObjects");
     Touch(Path.Combine(uoDefault, "Loose.ghuser"));

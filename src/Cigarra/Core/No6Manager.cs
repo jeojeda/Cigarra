@@ -177,6 +177,38 @@ namespace Cigarra.Core
       return results;
     }
 
+    /// <summary>
+    /// Before uninstalling: deletes every marker Cigarra created, for every Rhino version (.no6, .no8, .no9...), and
+    /// forgets what was disabled, so all plug-ins load again and updated packages are not disabled again. Markers
+    /// written by Grasshopper or other tools are left alone. Profiles are kept.
+    /// </summary>
+    /// <param name="ghaPaths">Every .gha on disk, to find markers missing from the registry (e.g. an older settings file).</param>
+    public List<ChangeResult> RestoreAll(IEnumerable<string> ghaPaths)
+    {
+      var candidates = new HashSet<string>(_settings.ManagedNo6, PathUtil.Comparer);
+      foreach (var gha in ghaPaths)
+        foreach (var ext in KnownExtensions)
+          candidates.Add(Path.ChangeExtension(gha, ext));
+
+      var results = new List<ChangeResult>();
+      foreach (var marker in candidates)
+      {
+        if (!KnownExtensions.Contains(Path.GetExtension(marker), PathUtil.Comparer) || !File.Exists(marker) ||
+            !IsManaged(marker, _settings.ManagedNo6)) continue;
+        var entry = new GhaEntry { Path = Path.ChangeExtension(marker, ".gha") };
+        try
+        {
+          File.Delete(marker);
+          _settings.ManagedNo6.RemoveAll(p => PathUtil.Comparer.Equals(p, marker));
+          results.Add(new ChangeResult(entry, ChangeStatus.Changed));
+        }
+        catch (Exception ex) { results.Add(new ChangeResult(entry, ChangeStatus.Failed, ex.Message)); }
+      }
+      _settings.DesiredDisabled.Clear();
+      PruneRegistry();
+      return results;
+    }
+
     /// <summary>Forgets registry entries whose .no6 no longer exists (deleted by hand, package removed...).</summary>
     public void PruneRegistry()
     {

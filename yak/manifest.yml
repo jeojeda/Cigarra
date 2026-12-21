@@ -10,7 +10,8 @@ description: >
   components and tabs each one adds, and named profiles. It only creates or
   deletes Grasshopper's own marker files (.no6 in Rhino 7 and 8.0-8.7, .no8 from Rhino 8.8,
   .no9 in Rhino 9). User Objects (.ghuser) are listed too, for information: Grasshopper always
-  loads them. Changes apply after restarting Rhino.
+  loads them. Changes apply after restarting Rhino. Before uninstalling, use
+  Cigarra > Uninstall Cigarra > Restore all plug-ins.
 url: https://github.com/jeojeda/Cigarra
 icon: icon.png
 keywords:

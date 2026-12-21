@@ -96,17 +96,19 @@ Settings and profiles are stored in `%APPDATA%\Cigarra\settings.json`, shared by
 - **Manual:** copy `Cigarra.gha` to `%APPDATA%\Grasshopper\Libraries` and unblock it (right-click → Properties →
   Unblock).
 
-To remove it, uninstall the package or delete `Cigarra.gha`. Plug-ins you disabled stay disabled until you delete
-their marker files.
+**Before uninstalling**, use *Cigarra › Uninstall Cigarra › Restore all plug-ins*. It deletes every marker file
+Cigarra created, for every Rhino version, and leaves markers from Grasshopper or other tools alone. Then uninstall the
+package or delete `Cigarra.gha`. Otherwise the plug-ins you disabled stay disabled, because Grasshopper keeps
+skipping them.
 
 ## Compatibility
 
 | Rhino | Status |
 |---|---|
 | Rhino 8 (8.8 and later), Windows | Tested |
-| Rhino 7, Windows | Loads and lists plug-ins; enabling and disabling was not fully tested |
+| Rhino 9, Windows | Tested |
+| Rhino 7, Windows | Basic checks only (loads and lists plug-ins); not part of the full test |
 | Rhino 8.0 – 8.7 | Supported by design (`.no6`), not tested |
-| Rhino 9, Windows | Supported by design (`.no9`, `packages\9.0`; checked against the Grasshopper 9.2 SDK), not tested |
 
 Built once for .NET Framework 4.8 against RhinoCommon and Grasshopper 7.0 (the oldest Rhino 7 SDK). This is
 because Grasshopper refuses a `.gha` built against a newer SDK than the running one. Rhino 8 loads it both in
@@ -135,7 +137,7 @@ dependency and is covered by the tests above.
 ## Development
 
 Cigarra was designed, specified and tested in Rhino by Juan Ojeda. Most of the code was written with the help of AI
-coding assistants under his direction, and verified with automated tests and hands-on testing in Rhino 8, plus
+coding assistants under his direction, and verified with automated tests and hands-on testing in Rhino 8 and Rhino 9, plus
 basic checks in Rhino 7.
 
 ## License

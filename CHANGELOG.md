@@ -9,6 +9,10 @@
   stays in Grasshopper.
 - Plug-ins Grasshopper loaded from folders Cigarra does not scan are listed as "loaded from elsewhere", so no tab is
   left unexplained.
+- *Uninstall Cigarra › Restore all plug-ins* in the Cigarra menu: deletes every marker Cigarra created, for every
+  Rhino version, so no plug-in stays disabled after uninstalling.
+- Files the running Rhino does not load (other Rhinos' packages, old versions) can no longer get a useless marker.
+- Confirmation boxes are brought to the front, so they cannot open hidden behind Rhino.
 - Rhino 9: scans `packages\9.0` and uses `.no9` markers; published for Rhino 7, 8 and 9 in the Package Manager.
 
 ## 1.1.1 (first public release)
