@@ -80,7 +80,13 @@ namespace Cigarra.Gh
         {
           var name = p.Name;
           var item = new ToolStripMenuItem(name);
-          item.Click += (s, a) => PluginManagerForm.ApplyProfileFromMenu(name);
+          // Deferred so the menu has closed before the confirmation box opens (it could open behind the editor).
+          item.Click += (s, a) =>
+          {
+            var editor = Grasshopper.Instances.DocumentEditor;
+            if (editor != null && editor.IsHandleCreated) editor.BeginInvoke((Action)(() => PluginManagerForm.ApplyProfileFromMenu(name)));
+            else PluginManagerForm.ApplyProfileFromMenu(name);
+          };
           profiles.DropDownItems.Add(item);
         }
       }
@@ -104,6 +110,21 @@ namespace Cigarra.Gh
       if (pending > 0) hint.ForeColor = System.Drawing.Color.DarkRed;
       hint.Click += (s, a) => PluginManagerForm.ShowSingleton();
       menu.DropDownItems.Add(hint);
+
+      // Last, out of the way of daily use: what to do before uninstalling.
+      menu.DropDownItems.Add(new ToolStripSeparator());
+      var uninstall = new ToolStripMenuItem(S.MenuUninstall);
+      var restore = new ToolStripMenuItem(S.MenuRestoreAll);
+      // Deferred like the profiles, so the menu has closed before the confirmation box opens.
+      restore.Click += (s, a) =>
+      {
+        var editor = Grasshopper.Instances.DocumentEditor;
+        if (editor != null && editor.IsHandleCreated) editor.BeginInvoke((Action)PluginManagerForm.RestoreAllFromMenu);
+        else PluginManagerForm.RestoreAllFromMenu();
+      };
+      uninstall.DropDownItems.Add(restore);
+      uninstall.DropDownItems.Add(new ToolStripMenuItem(S.MenuUninstallHint) { Enabled = false });
+      menu.DropDownItems.Add(uninstall);
     }
 
     /// <summary>Opens Explorer. UseShellExecute must be explicit: it defaults to false on .NET Core (Rhino 8).</summary>

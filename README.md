@@ -26,27 +26,36 @@ renames or deletes a `.gha`.**
 | Rhino 7 | `Kangaroo.no6` | `File.Exists(Path.ChangeExtension(gha, ".no6"))` |
 | Rhino 8.0 – 8.7 | `Kangaroo.no6` | same as Rhino 7 |
 | Rhino 8.8 and later | `Kangaroo.no8` | `".no" + RhinoApp.ExeVersion` (also `.no8-<scheme>` for a single Rhino scheme) |
+| Rhino 9 | `Kangaroo.no9` | same rule as Rhino 8.8 |
 
 Cigarra uses the marker of the Rhino it runs in. It checks for `GH_ComponentServer.NoLoadExtension`, the
 property added in Rhino 8.8, instead of guessing from the version number. From Rhino 8.8, disabling a plug-in in
 Rhino 8 does not disable it in Rhino 7, even in a shared folder such as `Libraries`.
 
-### Known limitation: User Objects (`.ghuser`)
+### User Objects (`.ghuser`): listed, not disabled
 
-Cigarra only manages plug-in assemblies (`.gha`). Grasshopper always loads User Objects (`.ghuser` files in
-`%APPDATA%\Grasshopper\UserObjects` and its subfolders) and has no built-in way to skip them, so Cigarra does not
-disable them yet.
+Cigarra only enables and disables plug-in assemblies (`.gha`). Grasshopper always loads User Objects: every
+`.ghuser` in `%APPDATA%\Grasshopper\UserObjects` and in the active version folder of each Package Manager package,
+including subfolders. It has no marker file for them.
 
-Some plug-ins are distributed partly or entirely as User Objects, for example Mesh+ or Pufferfish's SubD
-components. Their tabs stay in Grasshopper even when a profile disables the plug-in's `.gha`, and User Objects that
-rely on a disabled plug-in will show errors when placed on the canvas. To hide them, move their folder out of
-`UserObjects` manually while Rhino is closed.
+Some plug-ins are distributed partly or entirely as User Objects, for example Mesh+, Pufferfish's SubD components
+or most of Isopod's fields. Their tabs stay in Grasshopper even when a profile disables the plug-in's `.gha`, and
+User Objects that rely on a disabled plug-in will show errors when placed on the canvas.
+
+Cigarra lists User Objects as read-only rows, so every tab can be explained:
+
+- one row per subfolder of `UserObjects`, and one per package that installs `.ghuser` files;
+- the tabs and components they add in the current session;
+- "Always loads (cannot be disabled)" as their state;
+- a warning on a disabled package whose User Objects still load.
+
+To stop loading them, move their folder out of `UserObjects`, or uninstall the package, while Rhino is closed.
 
 ## Features
 
 - **One list for every plug-in folder:**
   - `%APPDATA%\Grasshopper\Libraries`, including subfolders;
-  - the Package Manager folders (`%APPDATA%\McNeel\Rhinoceros\packages\7.0` and `8.0`);
+  - the Package Manager folders (`%APPDATA%\McNeel\Rhinoceros\packages\7.0`, `8.0` and `9.0`);
   - the folders added with `GrasshopperDeveloperSettings`, read from the Grasshopper API;
   - any other folder Grasshopper loads from (installers, `.ghlink` files).
 - **Per plug-in:** whether it is loaded in this session, whether it will load after a restart, and its
@@ -87,17 +96,19 @@ Settings and profiles are stored in `%APPDATA%\Cigarra\settings.json`, shared by
 - **Manual:** copy `Cigarra.gha` to `%APPDATA%\Grasshopper\Libraries` and unblock it (right-click → Properties →
   Unblock).
 
-To remove it, uninstall the package or delete `Cigarra.gha`. Plug-ins you disabled stay disabled until you delete
-their marker files.
+**Before uninstalling**, use *Cigarra › Uninstall Cigarra › Restore all plug-ins*. It deletes every marker file
+Cigarra created, for every Rhino version, and leaves markers from Grasshopper or other tools alone. Then uninstall the
+package or delete `Cigarra.gha`. Otherwise the plug-ins you disabled stay disabled, because Grasshopper keeps
+skipping them.
 
 ## Compatibility
 
 | Rhino | Status |
 |---|---|
 | Rhino 8 (8.8 and later), Windows | Tested |
-| Rhino 7, Windows | Loads and lists plug-ins; enabling and disabling was not fully tested |
+| Rhino 9, Windows | Tested |
+| Rhino 7, Windows | Basic checks only (loads and lists plug-ins); not part of the full test |
 | Rhino 8.0 – 8.7 | Supported by design (`.no6`), not tested |
-| Rhino 9 | Not tested yet |
 
 Built once for .NET Framework 4.8 against RhinoCommon and Grasshopper 7.0 (the oldest Rhino 7 SDK). This is
 because Grasshopper refuses a `.gha` built against a newer SDK than the running one. Rhino 8 loads it both in
@@ -119,13 +130,14 @@ dotnet run --project tests/Cigarra.CoreTests
 python3 tools/pack_yak.py
 ```
 
-The last command creates `dist/cigarra-<version>-rh7_0-win.yak`. The core (`src/Cigarra/Core`) has no Rhino
+The last command creates `dist/cigarra-<version>-rh7_0-win.yak`, `-rh8_0-win.yak` and `-rh9_0-win.yak` (the same
+`.gha`; the tag decides which Rhino's Package Manager offers it). The core (`src/Cigarra/Core`) has no Rhino
 dependency and is covered by the tests above.
 
 ## Development
 
 Cigarra was designed, specified and tested in Rhino by Juan Ojeda. Most of the code was written with the help of AI
-coding assistants under his direction, and verified with automated tests and hands-on testing in Rhino 8, plus
+coding assistants under his direction, and verified with automated tests and hands-on testing in Rhino 8 and Rhino 9, plus
 basic checks in Rhino 7.
 
 ## License

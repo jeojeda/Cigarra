@@ -42,6 +42,7 @@ namespace Cigarra.Gh
     public static void Initialize()
     {
       if (_initialized) return;
+      var clock = System.Diagnostics.Stopwatch.StartNew();
 
       // Grasshopper skips "<name>.no6" in Rhino 7 and 8.0-8.7, and "<name>.no8" from Rhino 8.8, the version that
       // added GH_ComponentServer.NoLoadExtension. Test for that property rather than guessing from the version.
@@ -60,6 +61,8 @@ namespace Cigarra.Gh
       ReapplyNow(entries);
       _initialized = true;
       SaveSettings();
+      // Startup cost of Cigarra itself, to tell it apart from the plug-ins Grasshopper loads afterwards.
+      Rhino.RhinoApp.WriteLine($"Cigarra: checked {entries.Count} plug-ins in {clock.ElapsedMilliseconds} ms.");
 
       // The Package Manager may update a package during the session (it did with automatic updates). Catch it
       // when Rhino closes, so the new version is already disabled at the next start.
@@ -137,9 +140,9 @@ namespace Cigarra.Gh
       foreach (var f in Folders.CustomAssemblyFolders)
         roots.Add(new SearchRoot(f, true, PluginSource.DevFolder));
 
-      // 2. Package Manager folders of Rhino 7 and 8, including inactive versions and the other Rhino's packages.
-      roots.Add(new SearchRoot(PackagesFolder("7.0"), true, PluginSource.Package, "R7"));
-      roots.Add(new SearchRoot(PackagesFolder("8.0"), true, PluginSource.Package, "R8"));
+      // 2. Package Manager folders of Rhino 7, 8 and 9, including inactive versions and the other Rhinos' packages.
+      foreach (var v in PackageVersions)
+        roots.Add(new SearchRoot(PackagesFolder(v + ".0"), true, PluginSource.Package, "R" + v));
 
       // 3. Libraries (and the legacy Grasshopper 6 Libraries folder Grasshopper still reads).
       roots.Add(new SearchRoot(LibrariesFolder, true, PluginSource.Libraries));
@@ -149,6 +152,8 @@ namespace Cigarra.Gh
       roots.AddRange(ghFolders.Where(f => f.Source == PluginSource.Other || f.Source == PluginSource.Package));
       return roots;
     }
+
+    static readonly int[] PackageVersions = { 7, 8, 9 };
 
     static PackageContext PackageContext => new PackageContext
     {
@@ -162,7 +167,7 @@ namespace Cigarra.Gh
       var gh = GrasshopperFolders();
       var entries = Scanner.Scan(RootsToScan(gh), gh, OwnFileNames, Settings.ManagedNo6,
         msg => Rhino.RhinoApp.WriteLine("Cigarra: " + msg));
-      PackageLayout.Resolve(entries, new[] { PackagesFolder("7.0"), PackagesFolder("8.0") }, PackageContext);
+      PackageLayout.Resolve(entries, PackageVersions.Select(v => PackagesFolder(v + ".0")), PackageContext);
       return entries;
     }
 
@@ -207,6 +212,32 @@ namespace Cigarra.Gh
         catch { }
       }
 
+      // Libraries Grasshopper loaded from a folder Cigarra does not scan: list them too, so that no tab is left
+      // unexplained (Rhino's own plug-ins, such as Kangaroo2, are skipped).
+      var known = new HashSet<string>(entries.Select(x => x.Path), PathUtil.Comparer);
+      foreach (var kv in byPath)
+      {
+        if (known.Contains(kv.Key) || IsRhinoOwn(kv.Key) ||
+            OwnFileNames.Contains(Path.GetFileName(kv.Key), PathUtil.Comparer)) continue;   // never list Cigarra itself
+        bool disabled = File.Exists(No6Manager.No6PathFor(kv.Key));
+        entries.Add(new GhaEntry
+        {
+          Path = kv.Key,
+          Source = PluginSource.Other,
+          SourceLabel = UI.S.ElsewhereLabel,
+          LoadedFromElsewhere = true,
+          Disabled = disabled,
+          No6Managed = disabled && No6Manager.IsManaged(No6Manager.No6PathFor(kv.Key), Settings.ManagedNo6),
+          DisabledAtStartup = false,   // it is loaded, so it was not disabled when Grasshopper started
+          SearchedByThisRhino = true,
+        });
+      }
+      entries.Sort((a, b) =>
+      {
+        var c = string.Compare(a.FileName, b.FileName, StringComparison.OrdinalIgnoreCase);
+        return c != 0 ? c : string.Compare(a.Path, b.Path, StringComparison.OrdinalIgnoreCase);
+      });
+
       foreach (var e in entries)
       {
         if (!byPath.TryGetValue(e.Path, out var lib)) continue;
@@ -228,13 +259,79 @@ namespace Cigarra.Gh
           }
           catch { }
         }
-        e.Components.Sort((a, b) =>
-        {
-          int r = string.Compare(a.Tab, b.Tab, StringComparison.CurrentCultureIgnoreCase);
-          if (r == 0) r = string.Compare(a.Panel, b.Panel, StringComparison.CurrentCultureIgnoreCase);
-          return r != 0 ? r : string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase);
-        });
+        SortComponents(e.Components);
       }
+    }
+
+    /// <summary>
+    /// User Objects (.ghuser) Grasshopper loads from its user object folders, grouped, with the components they
+    /// added in this session. Package .gha entries get the .ghuser of their package (shown as a warning).
+    /// </summary>
+    public static List<GhaEntry> ScanUserObjects(List<GhaEntry> plugins)
+    {
+      List<GhaEntry> groups;
+      try
+      {
+        groups = UserObjects.Scan(Folders.DefaultUserObjectFolder, Folders.UserObjectFolders,
+          msg => Rhino.RhinoApp.WriteLine("Cigarra: " + msg));
+      }
+      catch (Exception ex)
+      {
+        Rhino.RhinoApp.WriteLine("Cigarra: cannot list User Objects: " + ex.Message);
+        return new List<GhaEntry>();
+      }
+      UserObjects.Link(plugins, groups);
+
+      var server = Instances.ComponentServer;
+      if (server == null) return groups;
+      var byFile = new Dictionary<string, IGH_ObjectProxy>(PathUtil.Comparer);
+      foreach (var proxy in server.ObjectProxies)
+      {
+        try
+        {
+          if (proxy != null && proxy.Kind == GH_ObjectType.UserObject && !string.IsNullOrEmpty(proxy.Location))
+            byFile[PathUtil.Normalize(proxy.Location)] = proxy;
+        }
+        catch { }
+      }
+      foreach (var g in groups)
+      {
+        foreach (var f in g.UserObjectFiles)
+        {
+          if (!byFile.TryGetValue(f, out var p)) continue;
+          g.Loaded = true;
+          try
+          {
+            g.Components.Add(new ComponentInfo { Name = p.Desc.Name, Tab = p.Desc.Category, Panel = p.Desc.SubCategory });
+            if (!string.IsNullOrWhiteSpace(p.Desc.Category)) g.Tabs.Add(p.Desc.Category);
+          }
+          catch { }
+        }
+        SortComponents(g.Components);
+      }
+      return groups;
+    }
+
+    static void SortComponents(List<ComponentInfo> list) => list.Sort((a, b) =>
+    {
+      int r = string.Compare(a.Tab, b.Tab, StringComparison.CurrentCultureIgnoreCase);
+      if (r == 0) r = string.Compare(a.Panel, b.Panel, StringComparison.CurrentCultureIgnoreCase);
+      return r != 0 ? r : string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase);
+    });
+
+    /// <summary>Files installed with Rhino itself (Grasshopper's Components folder, Kangaroo2...).</summary>
+    static bool IsRhinoOwn(string path)
+    {
+      try
+      {
+        var system = Path.GetDirectoryName(typeof(Rhino.RhinoApp).Assembly.Location);   // ...\Rhino 8\System
+        var install = Path.GetDirectoryName(system);
+        if (!string.IsNullOrEmpty(install) && PathUtil.IsUnder(path, install)) return true;
+        var gh = Folders.PluginFolder;
+        if (!string.IsNullOrEmpty(gh) && PathUtil.IsUnder(path, gh)) return true;
+      }
+      catch { }
+      return false;
     }
 
     public static int PendingCount() => Scan().Count(e => e.PendingRestart);

@@ -15,6 +15,8 @@ namespace Cigarra.Core
     DevFolder,
     /// <summary>Anything else Grasshopper loads from (RHI installers, .ghlink files, Rhino plug-in folders).</summary>
     Other,
+    /// <summary>A folder of User Objects (.ghuser). Grasshopper always loads them: no marker file can skip them.</summary>
+    UserObjects,
   }
 
   /// <summary>A folder that is scanned for .gha files.</summary>
@@ -81,6 +83,17 @@ namespace Cigarra.Core
     /// <summary>For the running Rhino's packages with a manifest.txt: whether this is the active version.</summary>
     public bool? IsActivePackageVersion { get; set; }
 
+    /// <summary>Grasshopper loaded this file in this session, but it is not in any folder Cigarra scans
+    /// (for example a plug-in registered by an installer or loaded by another plug-in).</summary>
+    public bool LoadedFromElsewhere { get; set; }
+
+    /// <summary>This row is a group of User Objects (.ghuser), shown for information only: it cannot be disabled.</summary>
+    public bool IsUserObjects { get; set; }
+
+    /// <summary>For a User Objects row: its .ghuser files. For a package .gha: the .ghuser files in the same package
+    /// version folder, which Grasshopper loads even when the .gha is disabled.</summary>
+    public List<string> UserObjectFiles { get; } = new List<string>();
+
     /// <summary>Other files this Rhino will also load with the same assembly name (duplicate installs).</summary>
     public List<string> DuplicateOf { get; } = new List<string>();
 
@@ -109,7 +122,8 @@ namespace Cigarra.Core
       SearchedByThisRhino && DisabledAtStartup.HasValue && DisabledAtStartup.Value != Disabled;
 
     public string SearchText =>
-      string.Join("\n", new[] { DisplayName, FileName, Path, SourceLabel, Version, Author, string.Join("\n", Tabs), string.Join("\n", DisabledInOtherRhinos) })
+      string.Join("\n", new[] { DisplayName, FileName, Path, SourceLabel, Version, Author, string.Join("\n", Tabs), string.Join("\n", DisabledInOtherRhinos),
+        string.Join("\n", UserObjectFiles.ConvertAll(System.IO.Path.GetFileNameWithoutExtension)) })
       + "\n" + string.Join("\n", Components.ConvertAll(c => c.Name + "\t" + c.Panel));
   }
 

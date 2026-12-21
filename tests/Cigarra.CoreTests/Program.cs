@@ -250,5 +250,47 @@ static class Program
     File.WriteAllText(store.FilePath, "{\"Profiles\":[{\"Name\":\"Fabricación\",\"Enabled\":[\"a\"]}]}");
     var uni = new SettingsStore(store.FilePath).Load();
     Check(uni.FindProfile("fabricación")?.Disabled != null, "unicode name + missing list");
+
+    // Restore all (before uninstalling): only Cigarra's markers, every Rhino version
+    var rs = new SettingsData();
+    var rDir = Path.Combine(root, "restore");
+    var r1 = Touch(Path.Combine(rDir, "One.gha"));
+    var r2 = Touch(Path.Combine(rDir, "Two.gha"));
+    var r3 = Touch(Path.Combine(rDir, "Three.gha"));
+    No6Manager.Extension = ".no8";
+    var rm = new No6Manager(rs);
+    rm.SetEnabled(new GhaEntry { Path = r1 }, false, false);
+    No6Manager.Extension = ".no9";
+    rm.SetEnabled(new GhaEntry { Path = r2 }, false, false);
+    Touch(Path.ChangeExtension(r3, ".no9"), "written by Grasshopper");
+    Touch(Path.ChangeExtension(r2, ".no6"), "Cigarra: from an older settings file");   // not in the registry
+    var restored = rm.RestoreAll(new[] { r1, r2, r3 });
+    Check(restored.Count == 3 && restored.All(x => x.Status == ChangeStatus.Changed), "restore all deletes Cigarra's markers");
+    Check(!File.Exists(Path.ChangeExtension(r1, ".no8")) && !File.Exists(Path.ChangeExtension(r2, ".no9")) &&
+          !File.Exists(Path.ChangeExtension(r2, ".no6")), "markers of every Rhino version removed");
+    Check(File.Exists(Path.ChangeExtension(r3, ".no9")), "foreign marker kept");
+    Check(rs.DesiredDisabled.Count == 0 && rs.ManagedNo6.Count == 0, "restore all forgets disabled state");
+    No6Manager.Extension = ".no6";
+
+    // User Objects: default folder grouped by first-level subfolder, a package version folder is one group
+    var uoDefault = Path.Combine(root, "Grasshopper", "UserObjects");
+    Touch(Path.Combine(uoDefault, "Loose.ghuser"));
+    Touch(Path.Combine(uoDefault, "Mine", "A.ghuser"));
+    Touch(Path.Combine(uoDefault, "Mine", "deep", "B.ghuser"));
+    Touch(Path.Combine(uoDefault, "Mine", "notes.txt"));
+    var isoVer = Path.Combine(pk8, "isopod", "1.0.4.1");
+    var isoGha = Touch(Path.Combine(isoVer, "Isopod.gha"));
+    Touch(Path.Combine(isoVer, "Fields", "Gyroid.ghuser"));
+    var uo = UserObjects.Scan(uoDefault, new[] { uoDefault, isoVer, uoDefault, Path.Combine(root, "missing") });
+    Check(uo.Count == 3 && uo.All(g => g.IsUserObjects && g.Source == PluginSource.UserObjects && !g.Disabled && !g.PendingRestart), "user object groups");
+    var mine = uo.FirstOrDefault(g => g.DisplayName == "User Objects\\Mine");
+    Check(mine != null && mine.UserObjectFiles.Count == 2, "subfolder group holds nested .ghuser only");
+    Check(uo.Any(g => g.DisplayName == "User Objects" && g.UserObjectFiles.Count == 1), "loose .ghuser in the default folder");
+    var iso = uo.FirstOrDefault(g => g.DisplayName == "isopod");
+    Check(iso != null && iso.Version == "1.0.4.1" && iso.SearchText.Contains("Gyroid"), "package user objects named after the package");
+    var isoEntry = new GhaEntry { Path = isoGha, Source = PluginSource.Package, PackageVersionFolder = isoVer };
+    var other = new GhaEntry { Path = a, Source = PluginSource.Libraries };
+    UserObjects.Link(new[] { isoEntry, other }, uo);
+    Check(isoEntry.UserObjectFiles.Count == 1 && other.UserObjectFiles.Count == 0, "package .gha linked to its .ghuser");
   }
 }
